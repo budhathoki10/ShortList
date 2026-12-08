@@ -18,7 +18,10 @@ import { saveProfile } from "@/lib/services/profile";
 import { makeUser, resetDb } from "./helpers";
 
 const OUTBOX = path.join(os.tmpdir(), `shortlist-discovery-outbox-${process.pid}.jsonl`);
-const now = new Date("2026-11-01T00:00:00Z");
+// Fixtures sit an hour in the past so they stay inside the posting-age and
+// retention windows whatever day the suite runs.
+const now = new Date(Date.now() - 60 * 60_000);
+const nowIso = now.toISOString();
 const pushSend = vi.hoisted(() => vi.fn());
 vi.mock("web-push", () => ({ default: { setVapidDetails: vi.fn(), sendNotification: pushSend } }));
 
@@ -49,7 +52,7 @@ describe("Job Radar services", () => {
     const user = await makeUser({ email: "agent@example.com", emailVerifiedAt: new Date() });
     await saveProfile(user.id, { name: "Asha", headline: "Frontend developer", email: user.email, phone: "", location: "Kathmandu", links: [], summary: "Frontend developer", experience: [{ id: "e", title: "Frontend developer", company: "Brightdesk", location: "Kathmandu", start: "2024", end: "Present", bullets: ["Built accessible React and TypeScript interfaces for customer support teams."] }], education: [], skills: ["React", "TypeScript"], projects: [], certifications: [], languages: ["English"] });
     await saveCareerPassport(user.id, { targetRoles: ["Frontend developer"], excludedRoles: [], locations: ["Remote"], workCountries: ["Nepal"], remoteModes: ["remote"], employmentTypes: ["Full-time"], discoveryEnabled: true, alertStates: ["ready", "stretch", "verify"], quietStart: "00:00", quietEnd: "00:00", timezone: "UTC" });
-    let feed = { jobs: [{ id: 91, title: "Frontend Developer", updated_at: "2026-11-01T00:00:00Z", absolute_url: "https://jobs.example/91", location: { name: "Remote" }, content: "&lt;h2&gt;Requirements&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;React and TypeScript experience building customer-facing products&lt;/li&gt;&lt;li&gt;Strong written communication with product teams&lt;/li&gt;&lt;/ul&gt;" }] };
+    let feed = { jobs: [{ id: 91, title: "Frontend Developer", updated_at: nowIso, absolute_url: "https://jobs.example/91", location: { name: "Remote" }, content: "&lt;h2&gt;Requirements&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;React and TypeScript experience building customer-facing products&lt;/li&gt;&lt;li&gt;Strong written communication with product teams&lt;/li&gt;&lt;/ul&gt;" }] };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(feed), { status: 200, headers: { "content-type": "application/json" } })));
     const oldSources = process.env.JOB_SOURCE_BOARDS;
     const oldKey = process.env.ANTHROPIC_API_KEY;
@@ -83,8 +86,8 @@ describe("Job Radar services", () => {
     await saveCareerPassport(user.id, { targetRoles: ["Frontend developer"], excludedRoles: [], locations: ["Remote"], workCountries: ["Nepal"], remoteModes: ["remote"], employmentTypes: ["Full-time"], discoveryEnabled: true, alertStates: ["ready"], quietStart: "00:00", quietEnd: "00:00", timezone: "UTC" });
     const body = "<p>Requirements</p><ul><li>React and TypeScript</li><li>Accessible interfaces for customers</li><li>Clear written English for a remote team</li></ul>";
     let feed: unknown = { jobs: [
-      { id: 501, url: "https://jobicy.com/jobs/501", jobTitle: "Frontend Developer", companyName: "Acme", jobGeo: "Anywhere", jobType: ["Full-Time"], jobDescription: body, pubDate: "2026-10-31T10:00:00+00:00" },
-      { id: 502, url: "https://jobicy.com/jobs/502", jobTitle: "Senior Accountant", companyName: "Ledger Co", jobGeo: "Anywhere", jobType: ["Full-Time"], jobDescription: body, pubDate: "2026-10-31T10:00:00+00:00" },
+      { id: 501, url: "https://jobicy.com/jobs/501", jobTitle: "Frontend Developer", companyName: "Acme", jobGeo: "Anywhere", jobType: ["Full-Time"], jobDescription: body, pubDate: new Date(now.valueOf() - 14 * 60 * 60_000).toISOString() },
+      { id: 502, url: "https://jobicy.com/jobs/502", jobTitle: "Senior Accountant", companyName: "Ledger Co", jobGeo: "Anywhere", jobType: ["Full-Time"], jobDescription: body, pubDate: new Date(now.valueOf() - 14 * 60 * 60_000).toISOString() },
     ] };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(feed), { status: 200, headers: { "content-type": "application/json" } })));
     const env = { boards: process.env.JOB_SOURCE_BOARDS, feeds: process.env.JOB_SOURCE_FEEDS, key: process.env.ANTHROPIC_API_KEY };
@@ -172,7 +175,7 @@ describe("Job Radar services", () => {
     await saveProfile(user.id, { name: "Asha", headline: "Frontend developer", email: user.email, phone: "", location: "Kathmandu", links: [], summary: "Frontend developer", experience: [{ id: "e", title: "Frontend developer", company: "Brightdesk", location: "Kathmandu", start: "2024", end: "Present", bullets: ["Built accessible React and TypeScript interfaces for customer support teams."] }], education: [], skills: ["React", "TypeScript"], projects: [], certifications: [], languages: ["English"] });
     await saveCareerPassport(user.id, { targetRoles: ["Frontend developer"], excludedRoles: [], locations: ["Remote"], workCountries: ["Nepal"], remoteModes: ["remote"], employmentTypes: ["Full-time"], discoveryEnabled: true, alertStates: ["ready", "stretch", "verify"], quietStart: "00:00", quietEnd: "00:00", timezone: "UTC" });
     const content = (extra: string) => `&lt;h2&gt;Requirements&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;React and TypeScript experience building customer-facing products&lt;/li&gt;&lt;li&gt;Strong written communication with product teams${extra}&lt;/li&gt;&lt;/ul&gt;`;
-    let feed = { jobs: [{ id: 92, title: "Frontend Developer", updated_at: "2026-11-01T00:00:00Z", absolute_url: "https://jobs.example/92", location: { name: "Remote" }, content: content("") }] };
+    let feed = { jobs: [{ id: 92, title: "Frontend Developer", updated_at: nowIso, absolute_url: "https://jobs.example/92", location: { name: "Remote" }, content: content("") }] };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(feed), { status: 200, headers: { "content-type": "application/json" } })));
     const oldSources = process.env.JOB_SOURCE_BOARDS;
     const oldKey = process.env.ANTHROPIC_API_KEY;
@@ -184,7 +187,7 @@ describe("Job Radar services", () => {
       expect(await c.notificationDeliveries.countDocuments({ userId: user.id })).toBe(1);
       const recommendation = await c.jobRecommendations.findOne({ userId: user.id });
       await dismissRecommendation(user.id, recommendation!._id, "not interested");
-      feed = { jobs: [{ ...feed.jobs[0], updated_at: "2026-11-02T00:00:00Z", content: content(" and design systems") }] };
+      feed = { jobs: [{ ...feed.jobs[0], updated_at: new Date(now.valueOf() + 30 * 60_000).toISOString(), content: content(" and design systems") }] };
       await c.jobSources.updateMany({}, { $set: { nextAttemptAt: null } });
       expect(await runJobDiscovery()).toMatchObject({ changed: 1 });
       expect(await c.notificationDeliveries.countDocuments({ userId: user.id })).toBe(1);
@@ -213,7 +216,7 @@ describe("Job Radar services", () => {
     await c.notificationDeliveries.updateOne({ recommendationId: recommendation._id }, { $set: { state: "sending", lockedUntil: new Date(Date.now() - 1_000) } });
     const delivered = await Promise.all([sendImmediateDiscoveryNotifications(), sendImmediateDiscoveryNotifications()]);
     expect(delivered.reduce((sum, value) => sum + value, 0)).toBe(1);
-    expect(readFileSync(OUTBOX, "utf8")).toContain("Ready to apply: Frontend Developer at Acme");
+    expect(readFileSync(OUTBOX, "utf8")).toContain("New job match: Frontend Developer at Acme");
     expect(await sendImmediateDiscoveryNotifications()).toBe(0);
   });
 
@@ -223,7 +226,10 @@ describe("Job Radar services", () => {
     await c.users.updateOne({ _id: user.id }, { $set: { emailVerifiedAt: null } });
     await enqueueRecommendationNotifications(passport, recommendation._id, 1);
     expect(await sendImmediateDiscoveryNotifications()).toBe(0);
-    expect(await c.notificationDeliveries.findOne({ recommendationId: recommendation._id })).toMatchObject({ state: "sent", failureReason: "Email address not confirmed" });
+    expect(await c.notificationDeliveries.countDocuments({ recommendationId: recommendation._id, channel: "email" })).toBe(0);
+    await c.users.updateOne({ _id: user.id }, { $set: { emailVerifiedAt: new Date() } });
+    await enqueueRecommendationNotifications(passport, recommendation._id, 1);
+    expect(await c.notificationDeliveries.countDocuments({ recommendationId: recommendation._id, channel: "email" })).toBe(1);
   });
 
   it("moves a fourth immediate email in one hour into the daily digest", async () => {
@@ -353,7 +359,7 @@ describe("the account-wide notifications switch", () => {
     const filled = await getCareerPassport(user.id);
     expect(filled).toMatchObject({ targetRoles: ["Frontend developer"], locations: ["Kathmandu, Nepal"], employmentTypes: ["Full-time"], discoveryEnabled: true, userSet: false });
     expect(filled?.workCountries).toEqual([]);
-    const feed = { jobs: [{ id: 95, title: "Frontend Developer", updated_at: "2026-11-01T00:00:00Z", absolute_url: "https://jobs.example/95", location: { name: "Kathmandu, Nepal" }, content: "&lt;h2&gt;Requirements&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;React and TypeScript experience building customer-facing products&lt;/li&gt;&lt;li&gt;Strong written communication with product teams&lt;/li&gt;&lt;/ul&gt;" }] };
+    const feed = { jobs: [{ id: 95, title: "Frontend Developer", updated_at: nowIso, absolute_url: "https://jobs.example/95", location: { name: "Kathmandu, Nepal" }, content: "&lt;h2&gt;Requirements&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;React and TypeScript experience building customer-facing products&lt;/li&gt;&lt;li&gt;Strong written communication with product teams&lt;/li&gt;&lt;/ul&gt;" }] };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(feed), { status: 200, headers: { "content-type": "application/json" } })));
     const oldSources = process.env.JOB_SOURCE_BOARDS;
     const oldKey = process.env.ANTHROPIC_API_KEY;
